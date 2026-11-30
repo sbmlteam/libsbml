@@ -1155,7 +1155,11 @@ ListOfInitialAssignments::getElementBySId(const std::string& id)
   for (unsigned int i = 0; i < size(); i++)
   {
     SBase* obj = get(i);
-    //Initial assignments are not in the SId namespace, so don't check 'getId'.  However, their children (through plugins) may have the element we are looking for, so we still need to check all of them.
+    //The id of an initial assignment can only be retrieved with getIdAttribute.
+    if (obj->isSetIdAttribute() && obj->getIdAttribute() == id)
+    {
+      return obj;
+    }
     obj = obj->getElementBySId(id);
     if (obj != NULL) return obj;
   }

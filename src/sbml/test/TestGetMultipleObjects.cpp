@@ -438,6 +438,58 @@ START_TEST (test_GetMultipleObjects_noAssignments)
 END_TEST
 
 
+START_TEST (test_GetMultipleObjects_assignmentsWithIds)
+{
+  // From SBML Level 3 Version 2 on, rules, initial assignments and event
+  // assignments can have an id, which is in the SId namespace.  Their
+  // variable or symbol is not an id, so it still finds the symbol it names.
+  SBMLDocument d(3, 2);
+  Model* m = d.createModel();
+  Parameter* x = m->createParameter();
+  x->setId("x");
+  x->setConstant(false);
+  Parameter* y = m->createParameter();
+  y->setId("y");
+  y->setConstant(false);
+  Parameter* z = m->createParameter();
+  z->setId("z");
+  z->setConstant(false);
+
+  AlgebraicRule* alg = m->createAlgebraicRule();
+  alg->setIdAttribute("alg");
+
+  AssignmentRule* ar = m->createAssignmentRule();
+  ar->setVariable("x");
+  ar->setIdAttribute("ar");
+
+  RateRule* rr = m->createRateRule();
+  rr->setVariable("y");
+  rr->setIdAttribute("rr");
+
+  InitialAssignment* ia = m->createInitialAssignment();
+  ia->setSymbol("z");
+  ia->setIdAttribute("ia");
+
+  Event* e = m->createEvent();
+  e->setId("e");
+  EventAssignment* ea = e->createEventAssignment();
+  ea->setVariable("z");
+  ea->setIdAttribute("ea");
+
+  fail_unless(d.getElementBySId("alg") == alg);
+  fail_unless(d.getElementBySId("ar") == ar);
+  fail_unless(d.getElementBySId("rr") == rr);
+  fail_unless(d.getElementBySId("ia") == ia);
+  fail_unless(d.getElementBySId("ea") == ea);
+  fail_unless(m->getElementBySId("ar") == ar);
+
+  fail_unless(d.getElementBySId("x") == x);
+  fail_unless(d.getElementBySId("y") == y);
+  fail_unless(d.getElementBySId("z") == z);
+}
+END_TEST
+
+
 START_TEST (test_GetMultipleObjects_allElements)
 {
   SBMLReader        reader;
@@ -511,6 +563,7 @@ create_suite_GetMultipleObjects (void)
   tcase_add_test(tcase, test_GetMultipleObjects_noLocalParameters);
   tcase_add_test(tcase, test_GetMultipleObjects_noUnits);
   tcase_add_test(tcase, test_GetMultipleObjects_noAssignments);
+  tcase_add_test(tcase, test_GetMultipleObjects_assignmentsWithIds);
   tcase_add_test(tcase, test_GetMultipleObjects_allElements);
   tcase_add_test(tcase, test_GetMultipleObjects_withFilter);
 
