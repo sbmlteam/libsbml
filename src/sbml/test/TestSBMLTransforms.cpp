@@ -293,6 +293,16 @@ START_TEST(test_SBMLTransforms_evaluateAST)
   fail_unless(util_isEqual(SBMLTransforms::evaluateASTNode(node), temp));
 
   delete node;
+  node = SBML_parseFormula("log(2, 8)");
+  temp = 3;
+  fail_unless(util_isEqual(SBMLTransforms::evaluateASTNode(node), temp));
+  
+  delete node;
+  node = SBML_parseFormula("log(3, 81)");
+  temp = 4;
+  fail_unless(util_isEqual(SBMLTransforms::evaluateASTNode(node), temp));
+  
+  delete node;
   node = SBML_parseFormula("sin(2.0)");
   temp = sin(2.0);
   fail_unless(util_isEqual(SBMLTransforms::evaluateASTNode(node), temp));
