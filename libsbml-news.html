@@ -34,7 +34,7 @@ MathJax.Hub.Config({
  <tr style="height: 56px;">
   <td style="padding-left: 0.5em;">
    <div id="projectname">libSBML C++ API
-   &#160;<span id="projectnumber">5.21.2</span>
+   &#160;<span id="projectnumber">5.22.0</span>
    </div>
   </td>
  </tr>
@@ -102,6 +102,19 @@ $(function(){initNavTree('libsbml-news.html','',''); });
 <div class="textblock"><p><br  />
  </p>
 <pre class="fragment">           libSBML NEWS -- History of user-visible changes
+====================================================================
+5.22.0 (2026-12-01)
+====================================================================
+
+This release improves the handling of 'id' and 'name' attributes
+(particularly in SBML L3V2), makes consistency checking of 'comp'
+documents considerably faster, and fixes a number of bugs in unit
+checking, math evaluation (e.g. honoring log bases), lambda
+serialization, getElementBySId and the removal of empty RDF
+descriptions. It also fixes memory leaks and updates the bundled 
+markdown libraries for compatibility with Visual Studio 2026.
+
+
 ====================================================================
 5.21.2 (2026-09-17)
 ====================================================================
