@@ -1229,6 +1229,21 @@ public:
   );
 
 
+  /**
+   * Returns the SBML Level used to construct this error.
+   */
+  unsigned int getLevel() const;
+
+  /**
+   * Returns the SBML Version used to construct this error.
+   */
+  unsigned int getVersion() const;
+
+  /**
+   * Returns the SBML package version used to construct this error.
+   */
+  unsigned int getPackageVersion() const;
+
 #ifndef SWIG
 
   /** @cond doxygenLibsbmlInternal **/
@@ -1263,6 +1278,11 @@ protected:
   void adjustErrorId(unsigned int offset);
 
   /** @endcond **/
+
+private:
+  unsigned int mLevel;
+  unsigned int mVersion;
+  unsigned int mPackageVersion;
 };
 
 LIBSBML_CPP_NAMESPACE_END
