@@ -4365,7 +4365,7 @@ ASTNode::derivative(const std::string& variable)
       break;
     case AST_POWER:
     case AST_FUNCTION_POWER:
-      derivative = derivativePower(variable);
+      derivative = copy->derivativePower(variable);
       break;
     case AST_FUNCTION_LOG:
       derivative = derivativeLog(variable);
@@ -4690,11 +4690,20 @@ ASTNode::derivativePower(const std::string &variable)
     if (dBase == NULL)
       return NULL;
 
-    ASTNode *one = new ASTNode(AST_INTEGER);
-    one->setValue(1L);
-    ASTNode *reducedExponent = new ASTNode(AST_MINUS);
-    reducedExponent->addChild(exponent->deepCopy());
-    reducedExponent->addChild(one);
+    ASTNode *reducedExponent;
+    if (exponent->isNumber())
+    {
+      reducedExponent = new ASTNode(AST_REAL);
+      reducedExponent->setValue(exponent->getValue() - 1.0);
+    }
+    else
+    {
+      ASTNode *one = new ASTNode(AST_REAL);
+      one->setValue(1.0);
+      reducedExponent = new ASTNode(AST_MINUS);
+      reducedExponent->addChild(exponent->deepCopy());
+      reducedExponent->addChild(one);
+    }
 
     ASTNode *power = new ASTNode(AST_POWER);
     power->addChild(base->deepCopy());
