@@ -193,6 +193,7 @@ protected:
 private:
   /** @cond doxygenLibsbmlInternal */
   static bool fileExists(const std::string& fileName);
+  static SBMLUri* findModelFile(const std::string& path);
   /** @endcond */
 
 };

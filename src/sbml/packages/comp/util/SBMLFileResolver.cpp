@@ -142,6 +142,29 @@ bool directoryExists( const char* path )
 #endif
 
 
+SBMLUri*
+SBMLFileResolver::findModelFile(const std::string& path)
+{
+  if (fileExists(path))
+    return new SBMLUri(path);
+
+  // Preserve literal filenames containing "%20". For URI-encoded spaces,
+  // try the corresponding native filename after the exact path.
+  std::string decoded = path;
+  std::string::size_type offset = decoded.find("%20");
+  if (offset == std::string::npos)
+    return NULL;
+
+  do
+  {
+    decoded.replace(offset, 3, 1, ' ');
+    offset = decoded.find("%20", offset + 1);
+  } while (offset != std::string::npos);
+
+  return fileExists(decoded) ? new SBMLUri(decoded) : NULL;
+}
+
+
 SBMLUri* 
 SBMLFileResolver::resolveUri(const std::string &sUri, const std::string& sBaseUri/*=""*/) const
 {
@@ -170,12 +193,12 @@ SBMLFileResolver::resolveUri(const std::string &sUri, const std::string& sBaseUr
   while(it != mAdditionalDirs.end())
   {
     fileName = SBMLUri(*it).relativeTo(uri.getPath()).getPath();  
-    if (fileExists(fileName))
-      return new SBMLUri(fileName);
+    if (SBMLUri* resolved = findModelFile(fileName))
+      return resolved;
     // missing root? 
     prefixFileIfNeeded(fileName);
-    if (fileExists(fileName))
-      return new SBMLUri(fileName);
+    if (SBMLUri* resolved = findModelFile(fileName))
+      return resolved;
     ++it;
   }
   
@@ -201,27 +224,27 @@ SBMLFileResolver::resolveUri(const std::string &sUri, const std::string& sBaseUr
   if (pos != fileName.npos)
   {
     fileName = SBMLUri(fileName.substr(0, pos)).relativeTo(uri.getPath()).getPath();
-    if (fileExists(fileName))
-      return new SBMLUri(fileName);
+    if (SBMLUri* resolved = findModelFile(fileName))
+      return resolved;
     // missing root?
     prefixFileIfNeeded(fileName);
-    if (fileExists(fileName))
-      return new SBMLUri(fileName);
+    if (SBMLUri* resolved = findModelFile(fileName))
+      return resolved;
 
   }
 
   fileName = baseUri.relativeTo(uri.getPath()).getPath();  
-  if (fileExists(fileName))
-    return new SBMLUri(fileName);
+  if (SBMLUri* resolved = findModelFile(fileName))
+    return resolved;
   // missing root?
   prefixFileIfNeeded(fileName);
-  if (fileExists(fileName))
-    return new SBMLUri(fileName);
+  if (SBMLUri* resolved = findModelFile(fileName))
+    return resolved;
 
   // well lets just check ...
   fileName = sUri;
-  if (fileExists(fileName))
-    return new SBMLUri(fileName);
+  if (SBMLUri* resolved = findModelFile(fileName))
+    return resolved;
 
   // we could scramble a bit more by continuing to search but for now that 
   // ought to be it.
