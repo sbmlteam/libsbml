@@ -647,7 +647,7 @@ UnitFormulaFormatter::getUnitDefinitionFromPower(const ASTNode * node,
   {
     SBMLTransforms::IdValueMap values;
     SBMLTransforms::getComponentValuesForModel(model, values);
-    if (inKL)
+    if (inKL && reactNo >= 0)
     {
       const Reaction *reaction = model->getReaction((unsigned int)reactNo);
       const KineticLaw *law = reaction == NULL ? NULL : reaction->getKineticLaw();
@@ -657,7 +657,8 @@ UnitFormulaFormatter::getUnitDefinitionFromPower(const ASTNode * node,
         for (unsigned int p = 0; p < law->getNumParameters(); ++p)
         {
           const Parameter *parameter = law->getParameter(p);
-          values[parameter->getId()] = SBMLTransforms::ValueSet(parameter->getValue(), false);
+          double value = parameter->isSetValue() ? parameter->getValue() : util_NaN();
+          values[parameter->getId()] = SBMLTransforms::ValueSet(value, false);
         }
       }
     }
@@ -666,6 +667,7 @@ UnitFormulaFormatter::getUnitDefinitionFromPower(const ASTNode * node,
     if (util_isNaN(exponentValue))
     {
       mContainsUndeclaredUnits = true;
+      mCanIgnoreUndeclaredUnits = 0;
     }
     else
     {
