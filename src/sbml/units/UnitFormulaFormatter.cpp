@@ -647,17 +647,38 @@ UnitFormulaFormatter::getUnitDefinitionFromPower(const ASTNode * node,
   {
     SBMLTransforms::IdValueMap values;
     SBMLTransforms::getComponentValuesForModel(model, values);
-    exponentValue = SBMLTransforms::evaluateASTNode(node->getRightChild(), values, model);
-
-    for (unsigned int n = 0; n < variableUD->getNumUnits(); n++)
+    if (inKL)
     {
-      Unit * unit = variableUD->getUnit(n);
-      unit->setExponentUnitChecking(exponentValue * unit->getExponentAsDouble());
+      const Reaction *reaction = model->getReaction((unsigned int)reactNo);
+      const KineticLaw *law = reaction == NULL ? NULL : reaction->getKineticLaw();
+      if (law != NULL)
+      {
+        // Kinetic-law parameters shadow model identifiers.
+        for (unsigned int p = 0; p < law->getNumParameters(); ++p)
+        {
+          const Parameter *parameter = law->getParameter(p);
+          values[parameter->getId()] = SBMLTransforms::ValueSet(parameter->getValue(), false);
+        }
+      }
     }
+    exponentValue = SBMLTransforms::evaluateASTNode(exponentNode, values, model);
 
-    // restore undeclared status as it should come from variable
-    mContainsUndeclaredUnits = varHasUndeclared;
-    mCanIgnoreUndeclaredUnits = varCanIgnoreUndeclared;
+    if (util_isNaN(exponentValue))
+    {
+      mContainsUndeclaredUnits = true;
+    }
+    else
+    {
+      for (unsigned int n = 0; n < variableUD->getNumUnits(); n++)
+      {
+        Unit * unit = variableUD->getUnit(n);
+        unit->setExponentUnitChecking(exponentValue * unit->getExponentAsDouble());
+      }
+
+      // restore undeclared status as it should come from variable
+      mContainsUndeclaredUnits = varHasUndeclared;
+      mCanIgnoreUndeclaredUnits = varCanIgnoreUndeclared;
+    }
   }
   else if (exponentUD != NULL && exponentUD->getNumUnits() > 0)
   {
