@@ -1231,16 +1231,22 @@ public:
 
   /**
    * Returns the SBML Level used to construct this error.
+   *
+   * @return the constructor's SBML Level value.
    */
   unsigned int getLevel() const;
 
   /**
    * Returns the SBML Version used to construct this error.
+   *
+   * @return the constructor's SBML Version value.
    */
   unsigned int getVersion() const;
 
   /**
    * Returns the SBML package version used to construct this error.
+   *
+   * @return the constructor's SBML package version value.
    */
   unsigned int getPackageVersion() const;
 
