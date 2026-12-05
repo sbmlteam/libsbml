@@ -1119,10 +1119,11 @@ SBase*
 Style::removeChildObject(const std::string& elementName,
                          const std::string& id)
 {
-  if (elementName == "group")
+  if (elementName == "group" && isSetGroup())
   {
-    RenderGroup * obj = getGroup();
-    if (unsetGroup() == LIBSBML_OPERATION_SUCCESS) return obj;
+    RenderGroup* removed = mGroup.clone();
+    unsetGroup();
+    return removed;
   }
 
   return NULL;
@@ -1165,14 +1166,10 @@ Style::getNumObjects(const std::string& elementName)
 SBase*
 Style::getObject(const std::string& elementName, unsigned int index)
 {
-  SBase* obj = NULL;
+  if (elementName == "group" && index == 0 && isSetGroup())
+    return &mGroup;
 
-  if (elementName == "group")
-  {
-    return getGroup();
-  }
-
-  return obj;
+  return NULL;
 }
 
 /** @endcond */
