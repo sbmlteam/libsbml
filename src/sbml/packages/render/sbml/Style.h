@@ -90,6 +90,7 @@ protected:
   std::set<std::string> mRoleList;
   std::set<std::string> mTypeList;
   RenderGroup mGroup;
+  bool mIsSetGroup;
 
   /** @endcond */
 
@@ -416,6 +417,8 @@ public:
 
   /**
    * Returns the value of the "group" element of this Style.
+   *
+   * The non-const overload materializes an unset group so it can be edited.
    *
    * @return the value of the "group" element of this Style as a RenderGroup.
    */

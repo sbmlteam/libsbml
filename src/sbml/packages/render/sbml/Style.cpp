@@ -80,7 +80,8 @@ Style::Style(unsigned int level,
              unsigned int version,
              unsigned int pkgVersion)
   : SBase(level, version)
-    ,mGroup(level,version) 
+    ,mGroup(level,version)
+    ,mIsSetGroup(false)
 {
   setSBMLNamespacesAndOwn(new RenderPkgNamespaces(level, version, pkgVersion));
   connectToChild();
@@ -92,7 +93,8 @@ Style::Style(unsigned int level,
  */
 Style::Style(RenderPkgNamespaces *renderns)
   : SBase(renderns)
-    ,mGroup(renderns) 
+    ,mGroup(renderns)
+    ,mIsSetGroup(false)
 {
   setElementNamespace(renderns->getURI());
   connectToChild();
@@ -112,7 +114,8 @@ Style::Style(RenderPkgNamespaces *renderns)
  */
 Style::Style(const XMLNode& node, unsigned int l2version) :
     SBase(2,l2version), 
-    mGroup(2,l2version)
+    mGroup(2,l2version),
+    mIsSetGroup(false)
 {
     mURI = RenderExtension::getXmlnsL3V1V1();
     
@@ -129,6 +132,7 @@ Style::Style(const XMLNode& node, unsigned int l2version) :
         if(childName=="g")
         {
             this->mGroup=RenderGroup(*child);
+            mIsSetGroup = true;
             // set the unset values to the defaults
             if(!this->mGroup.isSetStroke())
             {
@@ -208,6 +212,7 @@ Style::Style(RenderPkgNamespaces* renderns, const std::string& id):
     SBase(renderns)
 //    ,mId(id) 
     ,mGroup(renderns)
+    ,mIsSetGroup(false)
 {
 #ifdef DEPRECATION_WARNINGS
     std::cerr << "Warning. Style::Style(const std::string& id) is deprecated." << std::endl;
@@ -234,6 +239,7 @@ Style::Style(const Style& orig)
   , mRoleList ( orig.mRoleList )
   , mTypeList ( orig.mTypeList )
   , mGroup ( orig.mGroup )
+  , mIsSetGroup ( orig.mIsSetGroup )
 {
   connectToChild();
 }
@@ -251,6 +257,7 @@ Style::operator=(const Style& rhs)
     mRoleList = rhs.mRoleList;
     mTypeList = rhs.mTypeList;
     mGroup = rhs.mGroup;
+    mIsSetGroup = rhs.mIsSetGroup;
 
     connectToChild();
   }
@@ -551,7 +558,9 @@ Style::getGroup() const
 RenderGroup*
 Style::getGroup()
 {
-    return &this->mGroup;
+  // Existing callers use the mutable getter to populate the group.
+  mIsSetGroup = true;
+  return &mGroup;
 }
 
 
@@ -561,7 +570,7 @@ Style::getGroup()
 bool
 Style::isSetGroup() const
 {
-  return true; // (&mGroup != NULL) is always true.
+  return mIsSetGroup;
 }
 
 
@@ -571,19 +580,18 @@ Style::isSetGroup() const
 int
 Style::setGroup(const RenderGroup* group)
 {
-  if (&mGroup == group)
+  if (group == NULL)
   {
-    return LIBSBML_OPERATION_SUCCESS;
+    return unsetGroup();
   }
-  else if (group == NULL)
+
+  if (&mGroup != group)
   {
-    return LIBSBML_OPERATION_SUCCESS;
+    mGroup = *group;
+    connectToChild();
   }
-  else
-  {
-    this->mGroup=*group;
-    return LIBSBML_OPERATION_SUCCESS;
-  }
+  mIsSetGroup = true;
+  return LIBSBML_OPERATION_SUCCESS;
 }
 
 
@@ -615,6 +623,12 @@ Style::createGroup()
 int
 Style::unsetGroup()
 {
+  RENDER_CREATE_NS(renderns, getSBMLNamespaces());
+  mGroup = RenderGroup(renderns);
+  delete renderns;
+  mGroup.setElementName("g");
+  connectToChild();
+  mIsSetGroup = false;
   return LIBSBML_OPERATION_SUCCESS;
 }
 
@@ -684,7 +698,8 @@ Style::writeElements(XMLOutputStream& stream) const
 {
   SBase::writeElements(stream);
 
-  mGroup.write(stream);
+  if (isSetGroup())
+    mGroup.write(stream);
 
   SBase::writeExtensionElements(stream);
 }
@@ -703,7 +718,8 @@ Style::accept(SBMLVisitor& v) const
 {
   v.visit(*this);
 
-  mGroup.accept(v);
+  if (isSetGroup())
+    mGroup.accept(v);
 
   v.leave(*this);
   return true;
@@ -1103,10 +1119,11 @@ SBase*
 Style::removeChildObject(const std::string& elementName,
                          const std::string& id)
 {
-  if (elementName == "group")
+  if (elementName == "group" && isSetGroup())
   {
-    RenderGroup * obj = getGroup();
-    if (unsetGroup() == LIBSBML_OPERATION_SUCCESS) return obj;
+    RenderGroup* removed = mGroup.clone();
+    unsetGroup();
+    return removed;
   }
 
   return NULL;
@@ -1149,14 +1166,10 @@ Style::getNumObjects(const std::string& elementName)
 SBase*
 Style::getObject(const std::string& elementName, unsigned int index)
 {
-  SBase* obj = NULL;
+  if (elementName == "group" && index == 0 && isSetGroup())
+    return &mGroup;
 
-  if (elementName == "group")
-  {
-    return getGroup();
-  }
-
-  return obj;
+  return NULL;
 }
 
 /** @endcond */
@@ -1236,7 +1249,10 @@ Style::getAllElements(ElementFilter* filter)
   List* ret = new List();
   List* sublist = NULL;
 
-  ADD_FILTERED_ELEMENT(ret, sublist, mGroup, filter);
+  if (isSetGroup())
+  {
+    ADD_FILTERED_ELEMENT(ret, sublist, mGroup, filter);
+  }
 
 
   ADD_FILTERED_FROM_PLUGIN(ret, sublist, filter);
@@ -1271,13 +1287,6 @@ Style::createObject(XMLInputStream& stream)
 
   if (name == "g")
   {
-    // cannot check this here as a group is always set
-    //if (isSetGroup())
-    //{
-    //  getErrorLog()->logPackageError("render", RenderStyleAllowedElements,
-    //    getPackageVersion(), getLevel(), getVersion());
-    //}
-
     RenderGroup* g = new RenderGroup(renderns);
     g->setElementName(name);
     setGroup(g);
