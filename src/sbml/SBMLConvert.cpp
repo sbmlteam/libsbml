@@ -195,6 +195,19 @@ Model::convertL2ToL3 (bool strict, bool addDefaultUnits /*= true*/)
 
   assignRequiredValues();
 
+  // Level 2 species in zero-dimensional compartments always denote amounts.
+  for (unsigned int i = 0; i < getNumSpecies(); ++i)
+  {
+    Species* species = getSpecies(i);
+    const Compartment* compartment = getCompartment(species->getCompartment());
+    if (compartment != NULL &&
+        compartment->isSetSpatialDimensions() &&
+        compartment->getSpatialDimensionsAsDouble() == 0.0)
+    {
+      species->setHasOnlySubstanceUnits(true);
+    }
+  }
+
   if (strict)
   {
     removeSpeciesTypes();
