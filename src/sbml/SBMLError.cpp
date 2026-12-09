@@ -206,6 +206,9 @@ SBMLError::SBMLError (  const unsigned int errorId
                       , const std::string package
                       , const unsigned int pkgVersion) :
     XMLError((int)errorId, details, line, column, severity, category)
+  , mLevel(level)
+  , mVersion(version)
+  , mPackageVersion(pkgVersion)
 {
   // Check if the given @p id is one we have in our table of error codes.  If
   // it is, fill in the fields of the error object with the appropriate
@@ -417,6 +420,27 @@ SBMLError::SBMLError (  const unsigned int errorId
   mCategory       = category;
   mSeverityString = stringForSeverity(mSeverity);
   mCategoryString = stringForCategory(mCategory);
+}
+
+
+unsigned int
+SBMLError::getLevel() const
+{
+  return mLevel;
+}
+
+
+unsigned int
+SBMLError::getVersion() const
+{
+  return mVersion;
+}
+
+
+unsigned int
+SBMLError::getPackageVersion() const
+{
+  return mPackageVersion;
 }
 
 
