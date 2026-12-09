@@ -121,6 +121,66 @@ void prefixFileIfNeeded(std::string& fileName)
   fileName = "/" + fileName;
 }
 
+static int hexDigitValue(char c)
+{
+  if (c >= '0' && c <= '9')
+    return c - '0';
+  if (c >= 'a' && c <= 'f')
+    return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F')
+    return c - 'A' + 10;
+  return -1;
+}
+
+static std::string percentDecode(const std::string& input)
+{
+  std::string decoded;
+  decoded.reserve(input.size());
+  for (size_t i = 0; i < input.size(); ++i)
+  {
+    if (input[i] == '%' && i + 2 < input.size())
+    {
+      int hi = hexDigitValue(input[i + 1]);
+      int lo = hexDigitValue(input[i + 2]);
+      if (hi >= 0 && lo >= 0)
+      {
+        unsigned char byte = static_cast<unsigned char>((hi << 4) | lo);
+        if (byte != 0)
+        {
+          decoded.push_back(static_cast<char>(byte));
+          i += 2;
+          continue;
+        }
+      }
+    }
+    decoded.push_back(input[i]);
+  }
+  return decoded;
+}
+
+static SBMLUri* resolveExistingCandidate(
+  const std::string& candidate,
+  bool (*existsFn)(const std::string&))
+{
+  std::string path = candidate;
+  if (existsFn(path))
+    return new SBMLUri(path);
+  prefixFileIfNeeded(path);
+  if (existsFn(path))
+    return new SBMLUri(path);
+
+  std::string decoded = percentDecode(candidate);
+  if (decoded != candidate)
+  {
+    if (existsFn(decoded))
+      return new SBMLUri(decoded);
+    prefixFileIfNeeded(decoded);
+    if (existsFn(decoded))
+      return new SBMLUri(decoded);
+  }
+  return NULL;
+}
+
 #if !defined(WIN32) || defined(CYGWIN)
 #include <dirent.h>
 bool directoryExists( const char* path )
@@ -169,13 +229,9 @@ SBMLFileResolver::resolveUri(const std::string &sUri, const std::string& sBaseUr
   std::vector<std::string>::const_iterator it = mAdditionalDirs.begin();
   while(it != mAdditionalDirs.end())
   {
-    fileName = SBMLUri(*it).relativeTo(uri.getPath()).getPath();  
-    if (fileExists(fileName))
-      return new SBMLUri(fileName);
-    // missing root? 
-    prefixFileIfNeeded(fileName);
-    if (fileExists(fileName))
-      return new SBMLUri(fileName);
+    fileName = SBMLUri(*it).relativeTo(uri.getPath()).getPath();
+    if (SBMLUri* resolved = resolveExistingCandidate(fileName, &SBMLFileResolver::fileExists))
+      return resolved;
     ++it;
   }
   
@@ -201,22 +257,19 @@ SBMLFileResolver::resolveUri(const std::string &sUri, const std::string& sBaseUr
   if (pos != fileName.npos)
   {
     fileName = SBMLUri(fileName.substr(0, pos)).relativeTo(uri.getPath()).getPath();
-    if (fileExists(fileName))
-      return new SBMLUri(fileName);
-    // missing root?
-    prefixFileIfNeeded(fileName);
-    if (fileExists(fileName))
-      return new SBMLUri(fileName);
-
+    if (SBMLUri* resolved = resolveExistingCandidate(fileName, &SBMLFileResolver::fileExists))
+      return resolved;
   }
 
-  fileName = baseUri.relativeTo(uri.getPath()).getPath();  
-  if (fileExists(fileName))
-    return new SBMLUri(fileName);
-  // missing root?
-  prefixFileIfNeeded(fileName);
-  if (fileExists(fileName))
-    return new SBMLUri(fileName);
+  fileName = baseUri.relativeTo(uri.getPath()).getPath();
+  if (SBMLUri* resolved = resolveExistingCandidate(fileName, &SBMLFileResolver::fileExists))
+    return resolved;
+
+  if (uri.getScheme() == "file")
+  {
+    if (SBMLUri* resolved = resolveExistingCandidate(uri.getPath(), &SBMLFileResolver::fileExists))
+      return resolved;
+  }
 
   // well lets just check ...
   fileName = sUri;

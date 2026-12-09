@@ -279,6 +279,56 @@ START_TEST (test_comp_fileresolver_resolve_6)
   delete doc2;
 }
 END_TEST
+
+
+START_TEST (test_comp_fileresolver_percent_encoded)
+{
+  string dir(TestDataDirectory);
+  for (size_t i = 0; i < dir.size(); ++i)
+  {
+    if (dir[i] == '\\')
+      dir[i] = '/';
+  }
+
+  string encodedDir = dir;
+  size_t pos = encodedDir.rfind("test-data");
+  if (pos != string::npos)
+  {
+    encodedDir.replace(pos, 9, "test%2Ddata");
+  }
+
+  string baseUri = "file://";
+  if (!encodedDir.empty() && encodedDir[0] != '/')
+    baseUri += "/";
+  baseUri += encodedDir + "complexified.xml";
+
+  SBMLFileResolver fr;
+  SBMLDocument* doc = fr.resolve("enzyme_model.xml", baseUri);
+  fail_unless(doc != NULL);
+  fail_unless(doc->getModel() != NULL);
+  delete doc;
+
+  SBMLDocument* doc2 = fr.resolve("enzyme%5Fmodel.xml", "file:" + dir + "complexified.xml");
+  fail_unless(doc2 != NULL);
+  fail_unless(doc2->getModel() != NULL);
+  delete doc2;
+
+  SBMLDocument* doc3 = fr.resolve("enzyme%5fmodel.xml", baseUri);
+  fail_unless(doc3 != NULL);
+  fail_unless(doc3->getModel() != NULL);
+  delete doc3;
+
+  string absUri = "file://";
+  if (!encodedDir.empty() && encodedDir[0] != '/')
+    absUri += "/";
+  absUri += encodedDir + "enzyme%5Fmodel.xml";
+
+  SBMLDocument* doc4 = fr.resolve(absUri, "file:" + dir + "complexified.xml");
+  fail_unless(doc4 != NULL);
+  fail_unless(doc4->getModel() != NULL);
+  delete doc4;
+}
+END_TEST
   
   
 START_TEST (test_comp_resolverregistry_1)
@@ -326,6 +376,7 @@ create_suite_TestURIResolvers (void)
   tcase_add_test(tcase, test_comp_fileresolver_resolve_4);
   tcase_add_test(tcase, test_comp_fileresolver_resolve_5);
   tcase_add_test(tcase, test_comp_fileresolver_resolve_6);
+  tcase_add_test(tcase, test_comp_fileresolver_percent_encoded);
   tcase_add_test(tcase, test_comp_resolverregistry_1);
   tcase_add_test(tcase, test_comp_resolverregistry_2);
   suite_add_tcase(suite, tcase);
