@@ -4365,7 +4365,7 @@ ASTNode::derivative(const std::string& variable)
       break;
     case AST_POWER:
     case AST_FUNCTION_POWER:
-      derivative = derivativePower(variable);
+      derivative = copy->derivativePower(variable);
       break;
     case AST_FUNCTION_LOG:
       derivative = derivativeLog(variable);
@@ -4667,36 +4667,91 @@ ASTNode::derivativeDivide(const std::string &variable)
 ASTNode *
 ASTNode::derivativePower(const std::string &variable)
 {
-  ASTNode *copy = deepCopy();
-  copy->decompose();
-  ASTNode *exp = new ASTNode(AST_REAL);
-  ASTNode *mult = new ASTNode(AST_REAL);
-  ASTNode *power = new ASTNode(AST_POWER);
+  if (getNumChildren() != 2)
+    return NULL;
 
-  ASTNode *derivative = NULL;
+  ASTNode *base = getChild(0);
+  ASTNode *exponent = getChild(1);
+  const bool variableBase = base->containsVariable(variable);
+  const bool variableExponent = exponent->containsVariable(variable);
 
-  // dA^n/dx where n is number = nA^(n-1)
-  if (copy->getChild(1)->isNumber())
+  // Constant exponents use B * A^(B - 1) * dA/dx. This also
+  // applies where the base may be negative.
+  if (!variableExponent)
   {
-    ASTNode *A = copy->getChild(0);
-    double n = copy->getChild(1)->getValue();
-    exp->setValue(n - 1);
-    power->addChild(A->deepCopy());
-    power->addChild(exp->deepCopy());
-    mult->setValue(n);
+    if (exponent->isNumber() && exponent->getValue() == 0.0)
+    {
+      ASTNode *zero = new ASTNode(AST_REAL);
+      zero->setValue(0.0);
+      return zero;
+    }
 
-    derivative = new ASTNode(AST_TIMES);
-    derivative->addChild(mult->deepCopy());
-    derivative->addChild(power->deepCopy());
+    ASTNode *dBase = base->derivative(variable);
+    if (dBase == NULL)
+      return NULL;
+
+    ASTNode *reducedExponent;
+    if (exponent->isNumber())
+    {
+      reducedExponent = new ASTNode(AST_REAL);
+      reducedExponent->setValue(exponent->getValue() - 1.0);
+    }
+    else
+    {
+      ASTNode *one = new ASTNode(AST_REAL);
+      one->setValue(1.0);
+      reducedExponent = new ASTNode(AST_MINUS);
+      reducedExponent->addChild(exponent->deepCopy());
+      reducedExponent->addChild(one);
+    }
+
+    ASTNode *power = new ASTNode(AST_POWER);
+    power->addChild(base->deepCopy());
+    power->addChild(reducedExponent);
+
+    ASTNode *derivative = new ASTNode(AST_TIMES);
+    derivative->addChild(exponent->deepCopy());
+    derivative->addChild(power);
+    derivative->addChild(dBase);
+    derivative->decompose();
+    return derivative;
   }
 
-  if (derivative)
-    derivative->decompose();
+  ASTNode *dExponent = exponent->derivative(variable);
+  if (dExponent == NULL)
+    return NULL;
+  ASTNode *dBase = variableBase ? base->derivative(variable) : NULL;
+  if (variableBase && dBase == NULL)
+  {
+    delete dExponent;
+    return NULL;
+  }
 
-  delete copy;
-  delete exp;
-  delete mult;
-  delete power;
+  // A^B * (dB/dx * ln(A) + B/A * dA/dx).
+  ASTNode *log = new ASTNode(AST_FUNCTION_LN);
+  log->addChild(base->deepCopy());
+  ASTNode *term = new ASTNode(AST_TIMES);
+  term->addChild(dExponent);
+  term->addChild(log);
+
+  if (variableBase)
+  {
+    ASTNode *ratio = new ASTNode(AST_DIVIDE);
+    ratio->addChild(exponent->deepCopy());
+    ratio->addChild(base->deepCopy());
+    ASTNode *baseTerm = new ASTNode(AST_TIMES);
+    baseTerm->addChild(ratio);
+    baseTerm->addChild(dBase);
+    ASTNode *sum = new ASTNode(AST_PLUS);
+    sum->addChild(term);
+    sum->addChild(baseTerm);
+    term = sum;
+  }
+
+  ASTNode *derivative = new ASTNode(AST_TIMES);
+  derivative->addChild(deepCopy());
+  derivative->addChild(term);
+  derivative->decompose();
   return derivative;
 }
 
