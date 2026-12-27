@@ -47,6 +47,7 @@
 #include <sbml/util/util.h>
 #include <sbml/util/IdList.h>
 
+#include <limits>
 #include <set>
 
 
@@ -596,14 +597,11 @@ UnitFormulaFormatter::getUnitDefinitionFromDivide(const ASTNode * node,
 
 
 /* @cond doxygenLibsbmlInternal */
-/** 
-  * returns the unitDefinition for the ASTNode from a power function
-  */
 /*
   * populates the values used to evaluate a numerical argument of the math,
   * the values of the model plus, inside a kinetic law, the local parameters
   * of that kinetic law, which shadow a global symbol of the same id (as
-  * getUnitDefinitionFromCi resolves the units of such a name)
+  * getUnitDefinitionFromOther does for the units of such a name)
   */
 static void
 getValuesForEvaluation(const Model * model, SBMLTransforms::IdValueMap& values,
