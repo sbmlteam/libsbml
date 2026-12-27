@@ -599,6 +599,52 @@ UnitFormulaFormatter::getUnitDefinitionFromDivide(const ASTNode * node,
 /** 
   * returns the unitDefinition for the ASTNode from a power function
   */
+/*
+  * populates the values used to evaluate a numerical argument of the math,
+  * the values of the model plus, inside a kinetic law, the local parameters
+  * of that kinetic law, which shadow a global symbol of the same id (as
+  * getUnitDefinitionFromCi resolves the units of such a name)
+  */
+static void
+getValuesForEvaluation(const Model * model, SBMLTransforms::IdValueMap& values,
+                       bool inKL, int reactNo)
+{
+  SBMLTransforms::getComponentValuesForModel(model, values);
+
+  if (inKL == false || model == NULL || reactNo < 0)
+  {
+    return;
+  }
+
+  const Reaction * r = model->getReaction((unsigned int)reactNo);
+  if (r == NULL || r->isSetKineticLaw() == false)
+  {
+    return;
+  }
+
+  const KineticLaw * kl = r->getKineticLaw();
+  for (unsigned int n = 0; n < kl->getNumParameters(); n++)
+  {
+    const Parameter * p = kl->getParameter(n);
+    if (p == NULL || p->isSetId() == false)
+    {
+      continue;
+    }
+    values.erase(p->getId());
+    SBMLTransforms::ValueSet v = p->isSetValue() ?
+      std::make_pair(p->getValue(), true) :
+      std::make_pair(std::numeric_limits<double>::quiet_NaN(), false);
+    values.insert(std::pair<const std::string,
+                            SBMLTransforms::ValueSet>(p->getId(), v));
+  }
+}
+/* @endcond */
+
+
+/* @cond doxygenLibsbmlInternal */
+/** 
+  * returns the unitDefinition for the ASTNode from a power function
+  */
 UnitDefinition * 
 UnitFormulaFormatter::getUnitDefinitionFromPower(const ASTNode * node,
                                                  bool inKL, int reactNo)
@@ -646,18 +692,29 @@ UnitFormulaFormatter::getUnitDefinitionFromPower(const ASTNode * node,
     exponentUD->isVariantOfDimensionless())
   {
     SBMLTransforms::IdValueMap values;
-    SBMLTransforms::getComponentValuesForModel(model, values);
+    getValuesForEvaluation(model, values, inKL, reactNo);
     exponentValue = SBMLTransforms::evaluateASTNode(node->getRightChild(), values, model);
 
-    for (unsigned int n = 0; n < variableUD->getNumUnits(); n++)
+    if (util_isNaN(exponentValue) == 1)
     {
-      Unit * unit = variableUD->getUnit(n);
-      unit->setExponentUnitChecking(exponentValue * unit->getExponentAsDouble());
+      // the exponent has no value we can use, so the units of the result
+      // cannot be determined; writing NaN (or, in level 2, the integer it
+      // casts to) into the exponent of each unit would be worse
+      mContainsUndeclaredUnits = true;
+      mCanIgnoreUndeclaredUnits = varCanIgnoreUndeclared;
     }
+    else
+    {
+      for (unsigned int n = 0; n < variableUD->getNumUnits(); n++)
+      {
+        Unit * unit = variableUD->getUnit(n);
+        unit->setExponentUnitChecking(exponentValue * unit->getExponentAsDouble());
+      }
 
-    // restore undeclared status as it should come from variable
-    mContainsUndeclaredUnits = varHasUndeclared;
-    mCanIgnoreUndeclaredUnits = varCanIgnoreUndeclared;
+      // restore undeclared status as it should come from variable
+      mContainsUndeclaredUnits = varHasUndeclared;
+      mCanIgnoreUndeclaredUnits = varCanIgnoreUndeclared;
+    }
   }
   else if (exponentUD != NULL && exponentUD->getNumUnits() > 0)
   {
@@ -803,8 +860,8 @@ UnitFormulaFormatter::getUnitDefinitionFromRoot(const ASTNode * node,
           if (tempUD2->isVariantOfDimensionless())
           {
             SBMLTransforms::IdValueMap values;
-            SBMLTransforms::getComponentValuesForModel(model, values);
-            double value = SBMLTransforms::evaluateASTNode(child, values);
+            getValuesForEvaluation(model, values, inKL, reactNo);
+            double value = SBMLTransforms::evaluateASTNode(child, values, model);
             if (!util_isNaN(value))
             {
               double doubleExponent =
@@ -2770,7 +2827,7 @@ UnitFormulaFormatter::inverseFunctionOnUnits(UnitDefinition* expectedUD,
         || mathUD->isVariantOfDimensionless() == true)
       {
         SBMLTransforms::IdValueMap values;
-        SBMLTransforms::getComponentValuesForModel(this->model, values);
+        getValuesForEvaluation(this->model, values, inKL, reactNo);
         double exp = 1.0/(SBMLTransforms::evaluateASTNode(math, values, this->model));
         resolvedUD = new UnitDefinition(*expectedUD);
         for (unsigned int i = 0; i < resolvedUD->getNumUnits(); i++)
