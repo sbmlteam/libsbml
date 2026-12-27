@@ -387,6 +387,13 @@ private:
   std::map<const ASTNode*, bool>            inconsistentUnitsMap;
   std::map<const ASTNode*, unsigned int>    canIgnoreUndeclaredUnitsMap;
 
+  /**
+   * Removes a node and its children from the maps which cache the results
+   * of getUnitDefinition, so that a node allocated later at the address of
+   * a deleted one cannot be handed its cached result.
+   */
+  void forgetUnitDefinition(const ASTNode * node);
+
   UnitDefinition * inverseFunctionOnUnits(UnitDefinition* expectedUD,
     const ASTNode * math, ASTNodeType_t functionType, bool inKL, int reactNo, 
     bool unknownInLeftChild = false);
