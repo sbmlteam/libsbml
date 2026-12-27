@@ -400,6 +400,44 @@ hasRecursiveFunction(const ASTNode *node, const Model *model,
 /**
   * returns the unitDefinition for the ASTNode from a function
   */
+/*
+  * removes a node and its children from the maps which cache the results of
+  * getUnitDefinition.  The maps are keyed by the address of a node, so the
+  * entry of a node which is about to be deleted must go: a node allocated
+  * later can be given the same address, and would then be handed the
+  * cached result of the deleted one.
+  */
+void
+UnitFormulaFormatter::forgetUnitDefinition(const ASTNode * node)
+{
+  if (node == NULL)
+  {
+    return;
+  }
+
+  for (unsigned int n = 0; n < node->getNumChildren(); n++)
+  {
+    forgetUnitDefinition(node->getChild(n));
+  }
+
+  std::map<const ASTNode*, UnitDefinition*>::iterator it =
+                                                unitDefinitionMap.find(node);
+  if (it != unitDefinitionMap.end())
+  {
+    delete it->second;
+    unitDefinitionMap.erase(it);
+  }
+  undeclaredUnitsMap.erase(node);
+  inconsistentUnitsMap.erase(node);
+  canIgnoreUndeclaredUnitsMap.erase(node);
+}
+/* @endcond */
+
+
+/* @cond doxygenLibsbmlInternal */
+/** 
+  * returns the unitDefinition for the ASTNode from a function
+  */
 UnitDefinition * 
 UnitFormulaFormatter::getUnitDefinitionFromFunction(const ASTNode * node, 
                                         bool inKL, int reactNo)
@@ -453,6 +491,8 @@ UnitFormulaFormatter::getUnitDefinitionFromFunction(const ASTNode * node,
 		nodeCount++;
       }
       ud = getUnitDefinition(fdMath, inKL, reactNo);
+      // fdMath is a temporary copy of the function body
+      forgetUnitDefinition(fdMath);
       delete fdMath;
     }
     else
@@ -2728,6 +2768,8 @@ UnitFormulaFormatter::inverseFunctionOnUnits(UnitDefinition* expectedUD,
 {
   UnitDefinition * resolvedUD = NULL;
   UnitDefinition * mathUD = this->getUnitDefinition(math, inKL, reactNo);
+  // math is a temporary copy which the caller deletes
+  forgetUnitDefinition(math);
 
   switch (functionType)
   {
